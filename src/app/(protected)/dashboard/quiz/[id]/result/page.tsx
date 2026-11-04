@@ -3,31 +3,75 @@
 import { DefaultCard } from '@/app/components/cards';
 import { CongratulationCapIcon } from '@/app/components/icons';
 // src/app/(protected)/dashboard/quiz/[id]/result/page.tsx
-// Quiz Result Page — Pass state (matches Figma)
-// Fail state handled via state/props when API integrated
+// Quiz Result Page — Pass state (matches Figma) + Fail state
+// Result comes from useQuizStore (set when the answers were submitted)
 
+import { Suspense, useEffect, useRef } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Link from 'next/link';
-
-// ── Mock result data (replaced by API in Phase 2) ─────────────────────────────
-const RESULT = {
-    passed:       true,
-    score:        90,
-    correct:      9,
-    total:        10,
-    passmark:     80,
-    quizTitle:    'Beginner',
-};
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { shortQuizTitle } from '@/app/utils/quiz';
+import { useQuizStore } from '@/stores/useQuizStore';
+import { toast } from '@/utils/toast';
+import type { LevelQuizResult } from '@/types/education';
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export default function QuizResultPage() {
-    const { passed, score, correct, total, passmark } = RESULT;
+function QuizResultContent() {
+    const router = useRouter();
+    const params = useParams<{ id: string }>();
+    const searchParams = useSearchParams();
+
+    const slug = params.id;
+    const type = searchParams.get('type') === 'level' ? 'level' : 'module';
+
+    const { slug: quizSlug, quiz, result, restartQuiz } = useQuizStore();
+
+    // Set while "Try Again" is navigating away, so clearing the result does not
+    // trigger the redirect below
+    const leaving = useRef(false);
+
+    // No result in memory (page refresh / direct URL) → back to the start page
+    const hasResult = !!quiz && !!result && quizSlug === slug;
+    useEffect(() => {
+        if (!hasResult && !leaving.current) router.replace(`/dashboard/quiz/${slug}?type=${type}`);
+    }, [hasResult, router, slug, type]);
+
+    // XP / unlock toasts — once per result (ref guards React strict-mode double effects)
+    const toasted = useRef(false);
+    useEffect(() => {
+        if (!hasResult || toasted.current) return;
+        toasted.current = true;
+        if (result.passed && result.xpAwarded > 0) {
+            toast.success(`Quiz passed! +${result.xpAwarded} XP`);
+        }
+        if ((result as LevelQuizResult).nextLevelUnlocked) {
+            toast.success('New level unlocked!');
+        }
+    }, [hasResult, result]);
+
+    if (!hasResult) return null;
+
+    const passed = result.passed;
+    const score = result.score;
+    const correct = result.correctCount;
+    const total = result.totalCount;
+    const passmark = result.passThreshold;
+    const isLevelQuiz = type === 'level';
+    const quizTitle = shortQuizTitle(quiz.title);
+
+    // ── Handlers ──────────────────────────────────────────────────────────────
+
+    const handleTryAgain = () => {
+        leaving.current = true;
+        restartQuiz();
+        router.push(`/dashboard/quiz/${slug}/question?type=${type}`);
+    };
 
     return (
         <div className="quiz-result-wrap">
 
             {/* ── Back link ─────────────────────────────────────────── */}
-            <Link href="/dashboard" className="lesson-back">
+            <Link href="/dashboard/learn" className="lesson-back">
                 <FontAwesomeIcon icon={['fas', 'chevron-left']} style={{ fontSize: '12px' }} />
                 Back to Learn
             </Link>
@@ -48,7 +92,7 @@ export default function QuizResultPage() {
                         </h1>
                         <p className="quiz-result-subtitle">
                             {passed
-                                ? `You passed the ${RESULT.quizTitle} quiz! Next level unlocked`
+                                ? `You passed the ${quizTitle} quiz!${isLevelQuiz ? ' Next level unlocked' : ''}`
                                 : `You scored ${score}%. You need ${passmark}% to pass. Try again!`
                             }
                         </p>
@@ -87,14 +131,14 @@ export default function QuizResultPage() {
                     {/* CTA button */}
                     {passed ? (
                         <Link href="/dashboard/learn" className="quiz-result-btn quiz-result-btn--pass">
-                            Continue Next Level
+                            {isLevelQuiz ? 'Continue Next Level' : 'Continue Learning'}
                         </Link>
                     ) : (
                         <div className="quiz-result-actions">
                             <Link href="/dashboard/learn" className="quiz-result-btn quiz-result-btn--back">
                                 Back to Lessons
                             </Link>
-                            <button className="quiz-result-btn quiz-result-btn--retry">
+                            <button className="quiz-result-btn quiz-result-btn--retry" onClick={handleTryAgain}>
                                 Try Again
                             </button>
                         </div>
@@ -104,5 +148,13 @@ export default function QuizResultPage() {
             </div>
 
         </div>
+    );
+}
+
+export default function QuizResultPage() {
+    return (
+        <Suspense fallback={null}>
+            <QuizResultContent />
+        </Suspense>
     );
 }

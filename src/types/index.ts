@@ -8,3 +8,6 @@ export * from './markets';
 
 export * from './stripe.types';
 export * from './legal.types';
+
+export * from './education';
+export * from './finley';

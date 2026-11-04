@@ -91,6 +91,21 @@ const API_CONFIG = {
       ETFS: '/api/news/etfs',
       MUTUAL_FUNDS: '/api/news/mutual-funds',
     },
+    EDUCATION: {
+      LEVELS: '/api/education/levels',
+      MODULES: '/api/education/modules',
+      LESSONS: '/api/education/lessons',
+      PROGRESS: '/api/education/progress',
+      LEADERBOARD: '/api/education/leaderboard',
+      BADGES: '/api/education/badges',
+      DAILY_CHALLENGE: '/api/education/daily-challenge',
+    },
+    FINLEY: {
+      CHAT: '/api/finley/chat',
+      DISCLOSURE: '/api/finley/disclosure',
+      DISCLOSURE_STATUS: '/api/finley/disclosure/status',
+      DISCLOSURE_ACCEPT: '/api/finley/disclosure/accept',
+    },
   },
 } as const;
 

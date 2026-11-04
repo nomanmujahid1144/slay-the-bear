@@ -5,14 +5,21 @@
 // Toggle via hasMessages state
 // AI integration handled in Phase 2
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     AttachmentIcon, ChainIcon, ExampleBulbIcon,
     ExploreIcon, FileEditIcon, GalaryIcon, MessageSendIcon, MicrophoneIcon, PaperClipIcon, QuizMeIcon,
     StarIcon
 } from '../icons';
 import { DefaultCard } from '../cards';
+import { DefaultButton } from '../buttons/Default';
+import { finleyService } from '@/services/finley.service';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { formatChatTime, formatFinleyText, getGreetingPart } from '@/app/utils/finley';
+import type { FinleyDisclosure } from '@/types/finley';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Message {
@@ -20,6 +27,7 @@ interface Message {
     role: 'ai' | 'user';
     text: string;
     timestamp: string;
+    intent?: string;     // from the AI reply metadata — used for "Topics Covered"
 }
 
 // ── Quick action chips ─────────────────────────────────────────────────────────
@@ -39,46 +47,178 @@ const SUGGESTED = [
     'Should I invest in crypto?',
 ];
 
-// ── Mock messages (replaced by real AI in Phase 2) ────────────────────────────
-const MOCK_MESSAGES: Message[] = [
-    {
-        id: '1', role: 'ai', timestamp: '09:40',
-        text: "Hey there! I'm Mr. Finley, your personal financial guide. Ask me anything about investing, markets, or your lessons — I'm here to help you slay the bear! 🐻",
-    },
-    {
-        id: '2', role: 'user', timestamp: '09:10',
-        text: "What's the difference between a stock and a bond?",
-    },
-    {
-        id: '3', role: 'ai', timestamp: '09:40',
-        text: "Great question! A stock represents ownership in a company — when the company grows, your investment can grow too. A bond is more like a loan you give to a company or government; they pay you back with interest over time. Stocks carry more risk but higher potential reward. Bonds are more stable but lower return. Think of stocks as the accelerator and bonds as the safety net in your portfolio!",
-    },
-    {
-        id: '4', role: 'user', timestamp: '09:10',
-        text: 'How do I start building a portfolio with just $500?',
-    },
-    {
-        id: '5', role: 'ai', timestamp: '09:40',
-        text: "Love the initiative! With $500, here's a solid starter approach: First, open a brokerage account (many have no minimums). Then consider low-cost index ETFs like SPY or VTI — they give you instant diversification across hundreds of companies. Allocate maybe 80% to a broad market ETF and 20% to bonds or a dividend ETF. Keep costs low, stay consistent, and don't panic when the market dips. Time in the market beats timing the market!",
-    },
-];
+// ── Welcome message (static — shown as the first message of every chat) ──────
+const WELCOME_TEXT = "Hey there! I'm Mr. Finley, your personal financial guide. Ask me anything about investing, markets, or your lessons — I'm here to help you slay the bear! 🐻";
+
+// Messages are limited to 2000 characters by the AI server
+const MAX_MESSAGE_LENGTH = 2000;
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export const MrFinleyTab = () => {
-    const [hasMessages, setHasMessages] = useState(true);
-    const [inputValue, setInputValue] = useState('');
+    const router = useRouter();
+    const user = useAuthStore((state) => state.user);
 
-    // Demo: clicking send toggles to chat view
-    const handleSend = () => {
-        if (inputValue.trim()) setHasMessages(true);
+    const [messages, setMessages] = useState<Message[]>([]);
+    const [inputValue, setInputValue] = useState('');
+    const [sending, setSending] = useState(false);
+    const [sessionId, setSessionId] = useState<string | undefined>(undefined);
+
+    // Disclosure gate — the AI server does not enforce it, so the chat is blocked here until accepted
+    const [accepted, setAccepted] = useState<boolean | null>(null);
+    const [disclosure, setDisclosure] = useState<FinleyDisclosure | null>(null);
+    const [showDisclosure, setShowDisclosure] = useState(false);
+    const [accepting, setAccepting] = useState(false);
+
+    const messagesEndRef = useRef<HTMLDivElement>(null);
+
+    const hasMessages = messages.length > 0;
+
+    // ── Disclosure ────────────────────────────────────────────────────────────
+
+    const checkDisclosure = async () => {
+        try {
+            const { data: status } = await finleyService.getDisclosureStatus();
+            if (status.requires_acceptance) {
+                const { data: current } = await finleyService.getDisclosure();
+                setDisclosure(current);
+                setAccepted(false);
+                setShowDisclosure(true);
+            } else {
+                setAccepted(true);
+            }
+        } catch {
+            // handled by errorHandler — sending retries this check
+        }
+    };
+
+    useEffect(() => {
+        checkDisclosure();
+    }, []);
+
+    const handleAcceptDisclosure = async () => {
+        if (!disclosure) return;
+        setAccepting(true);
+        try {
+            await finleyService.acceptDisclosure({ version: disclosure.disclosure_version });
+            setAccepted(true);
+            setShowDisclosure(false);
+        } catch {
+            // handled by errorHandler
+        } finally {
+            setAccepting(false);
+        }
+    };
+
+    // ── Chat ──────────────────────────────────────────────────────────────────
+
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [messages, sending]);
+
+    const handleSend = async (text: string) => {
+        const message = text.trim();
+        if (!message || sending) return;
+
+        // Not accepted yet (or the check failed) → (re)run the check instead of chatting
+        if (accepted !== true) {
+            await checkDisclosure();
+            return;
+        }
+
+        const previous = messages;
+        const userMessage: Message = {
+            id: `user-${Date.now()}`,
+            role: 'user',
+            text: message,
+            timestamp: formatChatTime(),
+        };
+        const welcome: Message[] = previous.length === 0
+            ? [{ id: 'welcome', role: 'ai', text: WELCOME_TEXT, timestamp: formatChatTime() }]
+            : [];
+
+        setMessages([...previous, ...welcome, userMessage]);
+        setInputValue('');
+        setSending(true);
+
+        try {
+            const { data } = await finleyService.sendMessage({
+                message,
+                session_id: sessionId,
+                language: 'en',
+            });
+
+            setSessionId(data.session_id);
+            setMessages((current) => [
+                ...current,
+                {
+                    id: `ai-${Date.now()}`,
+                    role: 'ai',
+                    text: formatFinleyText(data.response),
+                    timestamp: formatChatTime(),
+                    intent: data.metadata?.intent,
+                },
+            ]);
+        } catch {
+            // handled by errorHandler — put the message back so the user can resend
+            setMessages(previous);
+            setInputValue(message);
+        } finally {
+            setSending(false);
+        }
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
-            handleSend();
+            handleSend(inputValue);
         }
     };
+
+    // ── Derived values ────────────────────────────────────────────────────────
+
+    const userName = user
+        ? `${user.firstName} ${user.lastName ? `${user.lastName.charAt(0)}.` : ''}`.trim()
+        : '';
+    const greeting = `Good ${getGreetingPart()}${userName ? `, ${userName}` : ''}`;
+
+    const questionsAsked = messages.filter((m) => m.role === 'user').length;
+    const topicsCovered = new Set(
+        messages
+            .filter((m) => m.role === 'ai' && m.intent && m.intent !== 'blocked')
+            .map((m) => m.intent)
+    ).size;
+
+    // ── Disclosure modal (same themed modal as the cancel-subscription one) ───
+
+    const disclosureModal = showDisclosure && disclosure && (
+        <div className="stg-modal-overlay">
+            <div className="stg-modal" onClick={(e) => e.stopPropagation()}>
+                <div className="stg-modal-icon">
+                    <FontAwesomeIcon icon={['fas', 'triangle-exclamation']} />
+                </div>
+                <h3 className="stg-modal-title">Before You Chat With Mr. Finley</h3>
+                <p className="stg-modal-text">{disclosure.text}</p>
+                <div className="stg-modal-actions">
+                    <button
+                        type="button"
+                        className="stg-modal-btn-secondary"
+                        disabled={accepting}
+                        onClick={() => router.push('/dashboard')}
+                    >
+                        Not Now
+                    </button>
+                    <div style={{ flex: 1 }}>
+                        <DefaultButton
+                            text="I Understand & Accept"
+                            loadingText="Accepting..."
+                            loading={accepting}
+                            onClick={handleAcceptDisclosure}
+                        />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
 
     // ── EMPTY STATE ────────────────────────────────────────────
     if (!hasMessages) {
@@ -100,7 +240,7 @@ export const MrFinleyTab = () => {
 
                     {/* Greeting */}
                     <div className="finley-empty-greeting">
-                        <p className="finley-greeting-top">Good Morning, Masud A.</p>
+                        <p className="finley-greeting-top">{greeting}</p>
                         <p className="finley-greeting-bottom">
                             HOW Can I{' '}
                             <span className="finley-greeting-highlight">Assist You Today?</span>
@@ -113,6 +253,7 @@ export const MrFinleyTab = () => {
                             className="finley-input"
                             placeholder="Ask me anything about..."
                             rows={2}
+                            maxLength={MAX_MESSAGE_LENGTH}
                             value={inputValue}
                             onChange={(e) => setInputValue(e.target.value)}
                             onKeyDown={handleKeyDown}
@@ -123,13 +264,13 @@ export const MrFinleyTab = () => {
                             </button>
                             <div className="finley-chips">
                                 {QUICK_ACTIONS.map((action) => (
-                                    <button key={action.id} className="finley-chip shadow-xs">
+                                    <button key={action.id} className="finley-chip shadow-xs" onClick={() => handleSend(action.label)}>
                                         {action.icon}
                                         {action.label}
                                     </button>
                                 ))}
                             </div>
-                            <button className="finley-voice-btn-outer" onClick={handleSend} aria-label="Send">
+                            <button className="finley-voice-btn-outer" onClick={() => handleSend(inputValue)} disabled={sending} aria-label="Send">
                                 <div className="finley-voice-btn">
                                     <MicrophoneIcon size={16} />
                                 </div>
@@ -150,12 +291,14 @@ export const MrFinleyTab = () => {
                     </div>
 
                 </div>
+                {disclosureModal}
             </div>
         );
     }
 
     // ── CHAT STATE ─────────────────────────────────────────────
     return (
+        <>
         <DefaultCard className="finley-chat-layout !p-4">
 
             {/* ── Main chat area ────────────────────────────────── */}
@@ -183,11 +326,11 @@ export const MrFinleyTab = () => {
 
                 {/* Messages */}
                 <div className="finley-messages">
-                    {MOCK_MESSAGES.map((msg) => (
+                    {messages.map((msg) => (
                         <div key={msg.id}>
                             <div className={`finley-msg-row finley-msg-row--${msg.role}`}>
                                 <div className={`finley-msg-bubble finley-msg-bubble--${msg.role}`}>
-                                    <p className="finley-msg-text">{msg.text}</p>
+                                    <p className="finley-msg-text" style={{ whiteSpace: 'pre-wrap' }}>{msg.text}</p>
                                 </div>
                                 {msg.role === 'ai' && (
                                     <button className="finley-msg-reaction">😊</button>
@@ -199,12 +342,24 @@ export const MrFinleyTab = () => {
                             </p>
                         </div>
                     ))}
+
+                    {/* Mr. Finley is typing */}
+                    {sending && (
+                        <div>
+                            <div className="finley-msg-row finley-msg-row--ai">
+                                <div className="finley-msg-bubble finley-msg-bubble--ai">
+                                    <p className="finley-msg-text">...</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    <div ref={messagesEndRef} />
                 </div>
 
                 {/* Suggested questions */}
                 <div className="finley-suggested">
                     {SUGGESTED.map((q, i) => (
-                        <button key={i} className="finley-suggested-chip">{q}</button>
+                        <button key={i} className="finley-suggested-chip" onClick={() => handleSend(q)} disabled={sending}>{q}</button>
                     ))}
                 </div>
 
@@ -220,8 +375,12 @@ export const MrFinleyTab = () => {
                         type="text"
                         className="finley-chat-input"
                         placeholder="Send Your Message ..."
+                        maxLength={MAX_MESSAGE_LENGTH}
+                        value={inputValue}
+                        onChange={(e) => setInputValue(e.target.value)}
+                        onKeyDown={handleKeyDown}
                     />
-                    <button className="finley-chat-send-btn" aria-label="Send">
+                    <button className="finley-chat-send-btn" onClick={() => handleSend(inputValue)} disabled={sending} aria-label="Send">
                         <MessageSendIcon size={18} />
                     </button>
                 </div>
@@ -237,7 +396,7 @@ export const MrFinleyTab = () => {
                             <p className="finley-sidebar-title">QUICK ACTIONS</p>
                             <div className="finley-sidebar-actions">
                                 {QUICK_ACTIONS.map((action) => (
-                                    <button key={action.id} className="finley-sidebar-action">
+                                    <button key={action.id} className="finley-sidebar-action" onClick={() => handleSend(action.label)} disabled={sending}>
                                         <span className='finley-sidebar-action-icon'>
                                             {action.icon}
                                         </span>
@@ -267,11 +426,11 @@ export const MrFinleyTab = () => {
                         <div className="finley-sidebar-stats">
                             <div className="finley-sidebar-stat">
                                 <span className="finley-sidebar-stat-label">Questions Asked</span>
-                                <span className="finley-sidebar-stat-value">2</span>
+                                <span className="finley-sidebar-stat-value">{questionsAsked}</span>
                             </div>
                             <div className="finley-sidebar-stat">
                                 <span className="finley-sidebar-stat-label">Topics Covered</span>
-                                <span className="finley-sidebar-stat-value">4</span>
+                                <span className="finley-sidebar-stat-value">{topicsCovered}</span>
                             </div>
                         </div>
                     </div>
@@ -280,5 +439,7 @@ export const MrFinleyTab = () => {
             </DefaultCard>
 
         </DefaultCard>
+        {disclosureModal}
+        </>
     );
 };
