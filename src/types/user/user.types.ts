@@ -86,3 +86,22 @@ export interface UserSubscription {
     pendingDowngrade: PendingDowngrade | null;
     cancelAtPeriodEnd: boolean;
 }
+
+// POST /api/users/delete-account
+export interface DeleteAccountRequest {
+    password: string;
+}
+
+// GET /api/users/delete-account/info
+export interface DeleteAccountInfo {
+    hasStripeSubscription: boolean;
+    hasIapSubscription: boolean;
+    iapPlatform: string | null;   // 'ios' | 'android' | null
+    planEndDate: string | null;
+}
+
+export interface DeleteAccountResult {
+    stripeSubscriptionCancelled: boolean;
+    hasActiveIapSubscription: boolean;
+    iapPlatform: string | null;
+}

@@ -20,7 +20,9 @@ function QuizQuestionContent() {
     const searchParams = useSearchParams();
 
     const slug = params.id;
-    const type = searchParams.get('type') === 'level' ? 'level' : 'module';
+    const typeParam = searchParams.get('type');
+    const type = typeParam === 'level' || typeParam === 'daily' ? typeParam : 'module';
+    const isDaily = type === 'daily';
 
     const {
         slug: quizSlug, quiz, currentIndex, isSubmitting,
@@ -70,21 +72,21 @@ function QuizQuestionContent() {
         <div className="quiz-q-wrap">
 
             {/* ── Back link ─────────────────────────────────────────── */}
-            <Link href="/dashboard/learn" className="lesson-back">
+            <Link href={isDaily ? '/dashboard' : '/dashboard/learn'} className="lesson-back">
                 <FontAwesomeIcon icon={['fas', 'chevron-left']} style={{ fontSize: '12px' }} />
                 Exit Quiz
             </Link>
 
             {/* ── Question card ─────────────────────────────────────── */}
             <div className="quiz-q-center">
-                <DefaultCard className="quiz-q-card p-8">
+                <DefaultCard className="quiz-q-card p-8 max-sm:!p-5 max-sm:!gap-5">
 
                     {/* Header row: question count + level badge */}
-                    <div className="quiz-q-header">
+                    <div className="quiz-q-header max-sm:gap-2">
                         <span className="quiz-q-count">
                             Question {current} of {total}
                         </span>
-                        <span className="quiz-q-level-badge">{shortQuizTitle(quiz.title)}</span>
+                        <span className="quiz-q-level-badge">{isDaily ? 'Daily Challenge' : shortQuizTitle(quiz.title)}</span>
                     </div>
 
                     {/* Progress bar */}
@@ -95,7 +97,7 @@ function QuizQuestionContent() {
                     />
 
                     {/* Question text */}
-                    <h2 className="quiz-q-text">{question.question}</h2>
+                    <h2 className="quiz-q-text max-sm:!text-lg">{question.question}</h2>
 
                     {/* Answer options */}
                     <div className="quiz-q-options">
@@ -104,7 +106,7 @@ function QuizQuestionContent() {
                                 key={option.label}
                                 type="button"
                                 onClick={() => setSelected(option.label)}
-                                className={`quiz-q-option ${selected === option.label ? 'quiz-q-option--selected' : ''}`}
+                                className={`quiz-q-option ${selected === option.label ? 'quiz-q-option--selected' : ''} max-sm:!px-4`}
                             >
                                 <span className={`quiz-q-option-letter ${selected === option.label ? 'quiz-q-option-letter--selected' : ''}`}>
                                     {option.label}.

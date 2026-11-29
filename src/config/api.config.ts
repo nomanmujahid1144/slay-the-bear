@@ -20,6 +20,8 @@ const API_CONFIG = {
       PROFILE: '/api/users/profile',
       SUBSCRIPTION: '/api/users/subscription',
       BILLING: '/api/users/billing',
+      DELETE_ACCOUNT: '/api/users/delete-account',
+      DELETE_ACCOUNT_INFO: '/api/users/delete-account/info',
     },
     STRIPE: {
       CREATE_CHECKOUT: '/api/stripe/create-checkout-session',

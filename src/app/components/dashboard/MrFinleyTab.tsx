@@ -158,10 +158,16 @@ export const MrFinleyTab = () => {
                     intent: data.metadata?.intent,
                 },
             ]);
-        } catch {
+        } catch (error: any) {
             // handled by errorHandler — put the message back so the user can resend
             setMessages(previous);
             setInputValue(message);
+
+            // 403 = disclosure not (or no longer) accepted on the AI server → show the modal again
+            if (error?.statusCode === 403) {
+                setAccepted(null);
+                await checkDisclosure();
+            }
         } finally {
             setSending(false);
         }
@@ -240,8 +246,8 @@ export const MrFinleyTab = () => {
 
                     {/* Greeting */}
                     <div className="finley-empty-greeting">
-                        <p className="finley-greeting-top">{greeting}</p>
-                        <p className="finley-greeting-bottom">
+                        <p className="finley-greeting-top max-sm:!text-xl">{greeting}</p>
+                        <p className="finley-greeting-bottom max-sm:!text-lg">
                             HOW Can I{' '}
                             <span className="finley-greeting-highlight">Assist You Today?</span>
                         </p>
@@ -299,7 +305,7 @@ export const MrFinleyTab = () => {
     // ── CHAT STATE ─────────────────────────────────────────────
     return (
         <>
-        <DefaultCard className="finley-chat-layout !p-4">
+        <DefaultCard className="finley-chat-layout !p-4 max-lg:!grid-cols-1">
 
             {/* ── Main chat area ────────────────────────────────── */}
             <div className="finley-chat-main">
@@ -325,11 +331,11 @@ export const MrFinleyTab = () => {
                 </div>
 
                 {/* Messages */}
-                <div className="finley-messages">
+                <div className="finley-messages max-sm:!p-3 max-sm:!min-h-[300px]">
                     {messages.map((msg) => (
                         <div key={msg.id}>
                             <div className={`finley-msg-row finley-msg-row--${msg.role}`}>
-                                <div className={`finley-msg-bubble finley-msg-bubble--${msg.role}`}>
+                                <div className={`finley-msg-bubble finley-msg-bubble--${msg.role} max-sm:!max-w-[88%]`}>
                                     <p className="finley-msg-text" style={{ whiteSpace: 'pre-wrap' }}>{msg.text}</p>
                                 </div>
                                 {msg.role === 'ai' && (
@@ -347,7 +353,7 @@ export const MrFinleyTab = () => {
                     {sending && (
                         <div>
                             <div className="finley-msg-row finley-msg-row--ai">
-                                <div className="finley-msg-bubble finley-msg-bubble--ai">
+                                <div className="finley-msg-bubble finley-msg-bubble--ai max-sm:!max-w-[88%]">
                                     <p className="finley-msg-text">...</p>
                                 </div>
                             </div>
@@ -357,14 +363,14 @@ export const MrFinleyTab = () => {
                 </div>
 
                 {/* Suggested questions */}
-                <div className="finley-suggested">
+                <div className="finley-suggested max-sm:!px-3">
                     {SUGGESTED.map((q, i) => (
                         <button key={i} className="finley-suggested-chip" onClick={() => handleSend(q)} disabled={sending}>{q}</button>
                     ))}
                 </div>
 
                 {/* Chat input bar */}
-                <div className="finley-chat-input-bar">
+                <div className="finley-chat-input-bar max-sm:!px-3 max-sm:!gap-1">
                     <button className="finley-chat-input-icon" aria-label="Image">
                         <GalaryIcon size={25} />
                     </button>
@@ -373,7 +379,7 @@ export const MrFinleyTab = () => {
                     </button>
                     <input
                         type="text"
-                        className="finley-chat-input"
+                        className="finley-chat-input min-w-0"
                         placeholder="Send Your Message ..."
                         maxLength={MAX_MESSAGE_LENGTH}
                         value={inputValue}

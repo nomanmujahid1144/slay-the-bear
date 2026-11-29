@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { DefaultCard } from '../cards';
 import { ClockIcon, LearnIcon, LockIcon, TestIcon, XPIcon } from '../icons';
-import { CardSkeleton } from '../skeletons';
+import { LearnSkeleton } from '../skeletons';
 import { educationService } from '@/services/education.service';
 import { toast } from '@/utils/toast';
 import type { EducationLevel, EducationModule } from '@/types/education';
@@ -248,20 +248,7 @@ export const LearnTab = () => {
     // ── Loading ───────────────────────────────────────────────────────────────
 
     if (loading) {
-        return (
-            <div className="learn-wrap">
-                <div className="learn-header">
-                    <h1 className="learn-title">Learn — Your Path to Mastery</h1>
-                    <p className="learn-subtitle">Complete lessons, pass quizzes, and unlock the next level.</p>
-                </div>
-                <DefaultCard className='rounded-2xl'>
-                    <CardSkeleton lines={3} />
-                </DefaultCard>
-                <DefaultCard className='p-0'>
-                    <CardSkeleton lines={6} />
-                </DefaultCard>
-            </div>
-        );
+        return <LearnSkeleton />;
     }
 
     return (
@@ -269,17 +256,17 @@ export const LearnTab = () => {
 
             {/* ── Page Header ───────────────────────────────────────── */}
             <div className="learn-header">
-                <h1 className="learn-title">Learn — Your Path to Mastery</h1>
-                <p className="learn-subtitle">Complete lessons, pass quizzes, and unlock the next level.</p>
+                <h1 className="learn-title max-sm:!text-xl">Learn — Your Path to Mastery</h1>
+                <p className="learn-subtitle max-sm:!text-sm">Complete lessons, pass quizzes, and unlock the next level.</p>
             </div>
 
             {/* ── Path to Mastery Stepper ───────────────────────────── */}
             <DefaultCard className='rounded-2xl'>
-                <div className="learn-path-header pb-6">
+                <div className="learn-path-header pb-6 max-sm:flex-col max-sm:!items-start max-sm:gap-1">
                     <span className="learn-path-label">Your Path to Mastery</span>
                     <span className="learn-path-progress-text">Level {currentLevelNumber} of {levels.length} in progress</span>
                 </div>
-                <div className="learn-path-steps">
+                <div className="learn-path-steps max-xl:!grid-cols-3 max-xl:!gap-4 max-sm:!grid-cols-1 max-sm:!gap-3">
                     {pathSteps.map((step, index) => (
                         <div
                             key={step.id}
@@ -315,24 +302,24 @@ export const LearnTab = () => {
                 <DefaultCard key={level.id} className='p-0'>
                     <div className={`learn-level ${level.status === 'locked' ? 'learn-level--locked' : ''}`}>
                         {/* Level header row */}
-                        <div className="learn-level-header">
-                            <div className="learn-level-header-left">
+                        <div className="learn-level-header max-md:!flex-col max-md:!items-stretch max-md:!gap-4 max-sm:!p-4">
+                            <div className="learn-level-header-left max-sm:!gap-3">
                                 <div className={`learn-level-avatar ${level.status === 'unlocked' ? 'learn-level-avatar--unlocked' : 'learn-level-avatar--locked'}`}>
                                     {level.status === 'unlocked'
                                         ? <LearnIcon size={18} />
                                         : <LockIcon size={16} />
                                     }
                                 </div>
-                                <div className="learn-level-info">
-                                    <div className="learn-level-title-row">
-                                        <h3 className="learn-level-title">
+                                <div className="learn-level-info min-w-0">
+                                    <div className="learn-level-title-row max-sm:flex-wrap max-sm:!gap-2">
+                                        <h3 className="learn-level-title max-sm:!text-lg">
                                             Level {level.number}: {level.title}
                                         </h3>
                                         <span className={`learn-level-badge ${level.status === 'unlocked' ? 'learn-level-badge--unlocked' : 'learn-level-badge--locked'}`}>
                                             {level.status === 'unlocked' ? 'Unlocked' : 'Locked'}
                                         </span>
                                     </div>
-                                    <p className="learn-level-sub">
+                                    <p className="learn-level-sub max-sm:!text-sm">
                                         {level.status === 'unlocked'
                                             ? level.totalLessons > 0
                                                 ? `${level.completedLessons}/${level.totalLessons} lessons completed`
@@ -343,9 +330,9 @@ export const LearnTab = () => {
                                 </div>
                             </div>
                             {level.status === 'unlocked' && (
-                                <div className="learn-level-progress-wrap">
+                                <div className="learn-level-progress-wrap max-md:!w-full">
                                     <progress
-                                        className="learn-level-progress"
+                                        className="learn-level-progress max-md:!w-full max-md:flex-1"
                                         value={level.progress}
                                         max={100}
                                     />
@@ -356,11 +343,11 @@ export const LearnTab = () => {
 
                         {/* Unlocked — lesson list */}
                         {level.status === 'unlocked' && level.lessons && (
-                            <div className="learn-lessons p-6">
+                            <div className="learn-lessons p-6 max-sm:!p-3">
                                 {level.lessons.map((lesson) => (
                                     <DefaultCard key={lesson.id} className='p-0 mb-3 rounded-lg'>
                                         <div
-                                            className={`learn-lesson ${lesson.status === 'locked' ? 'learn-lesson--locked' : ''}`}
+                                            className={`learn-lesson ${lesson.status === 'locked' ? 'learn-lesson--locked' : ''} max-md:!flex-col max-md:!items-stretch max-md:!gap-3 max-sm:!p-4`}
                                         >
                                             <div className="learn-lesson-left">
                                                 <LessonIcon status={lesson.status} />
@@ -381,7 +368,7 @@ export const LearnTab = () => {
                                                     )}
                                                 </div>
                                             </div>
-                                            <div className="learn-lesson-right">
+                                            <div className="learn-lesson-right max-md:!justify-between max-md:!gap-3 max-sm:flex-wrap">
                                                 <span className="learn-lesson-xp">
                                                     <XPIcon size={20} />
                                                     +{lesson.xp} XP
@@ -416,7 +403,7 @@ export const LearnTab = () => {
 
                                 {/* Test Out Banner */}
                                 {level.nextLevelTitle && (
-                                <div className="learn-testout rounded-lg">
+                                <div className="learn-testout rounded-lg max-md:!flex-col max-md:!items-stretch max-md:!gap-3">
                                     <div className="learn-testout-left">
                                         <div className="learn-testout-icon">
                                             <TestIcon size={16} />
@@ -426,7 +413,7 @@ export const LearnTab = () => {
                                             <p className="learn-testout-sub">Already know this material? Take the test and skip to {level.nextLevelTitle}. You won't earn XP from lessons.</p>
                                         </div>
                                     </div>
-                                    <button className="learn-testout-btn" onClick={() => handleTakeLevelQuiz(level.slug)}>Take Quiz</button>
+                                    <button className="learn-testout-btn max-md:!w-full" onClick={() => handleTakeLevelQuiz(level.slug)}>Take Quiz</button>
                                 </div>
                                 )}
                             </div>
@@ -434,9 +421,9 @@ export const LearnTab = () => {
 
                         {/* Locked — preview topics */}
                         {level.status === 'locked' && level.previewTopics && (
-                            <div className="learn-preview">
+                            <div className="learn-preview max-sm:!p-4">
                                 <p className="learn-preview-label">Preview Topics</p>
-                                <div className="learn-preview-grid">
+                                <div className="learn-preview-grid max-sm:!grid-cols-1">
                                     {level.previewTopics.map((topic, i) => (
                                         <div key={i} className="learn-preview-topic">
                                             <LockIcon size={16} />

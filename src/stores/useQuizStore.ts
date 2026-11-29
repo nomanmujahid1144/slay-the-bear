@@ -5,17 +5,17 @@
 
 import { create } from 'zustand';
 import { educationService } from '@/services/education.service';
-import type { Quiz, QuizResult, LevelQuizResult } from '@/types/education';
+import type { Quiz, QuizResult, LevelQuizResult, DailyChallengeResult } from '@/types/education';
 
-export type QuizType = 'module' | 'level';
+export type QuizType = 'module' | 'level' | 'daily';
 
 interface QuizState {
-    slug: string | null;              // module slug or level slug
+    slug: string | null;              // module slug, level slug, or 'daily'
     type: QuizType | null;
     quiz: Quiz | null;
     currentIndex: number;
     answers: Record<string, string>;  // questionId → selected option label (e.g. 'B')
-    result: QuizResult | LevelQuizResult | null;
+    result: QuizResult | LevelQuizResult | DailyChallengeResult | null;
     isSubmitting: boolean;
 
     startQuiz: (slug: string, type: QuizType, quiz: Quiz) => void;
@@ -61,9 +61,12 @@ export const useQuizStore = create<QuizState>((set, get) => ({
                     selectedAnswer: answers[q.id],
                 })),
             };
-            const { data } = type === 'level'
-                ? await educationService.submitLevelQuiz(slug, payload)
-                : await educationService.submitModuleQuiz(slug, payload);
+            // Daily challenge: quiz.id is the attemptId
+            const { data } = type === 'daily'
+                ? await educationService.submitDailyChallenge({ attemptId: quiz.id, ...payload })
+                : type === 'level'
+                    ? await educationService.submitLevelQuiz(slug, payload)
+                    : await educationService.submitModuleQuiz(slug, payload);
 
             set({ result: data.data ?? null });
         } finally {

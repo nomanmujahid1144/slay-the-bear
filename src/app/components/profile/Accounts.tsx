@@ -2,6 +2,7 @@
 'use client'
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { DefaultButton } from "../buttons/Default";
 import InputField from "@/app/components/fields/Input";
@@ -13,6 +14,7 @@ import { toast } from '@/utils/toast';
 import { LoaderCircleIcon } from "../loader/LoadingCircle";
 import type { ChangeEvent, FormEvent } from "react";
 import type { UserSubscription } from "@/types";
+import type { DeleteAccountInfo } from "@/types/user";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -51,7 +53,8 @@ const PLAN_RANK: Record<string, number> = {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export const Accounts = () => {
-    const { user, setUser } = useAuthStore();
+    const router = useRouter();
+    const { user, setUser, clearUser } = useAuthStore();
 
     const [loading, setLoading] = useState(false);
     const [cancelLoading, setCancelLoading] = useState(false);
@@ -68,6 +71,14 @@ export const Accounts = () => {
 
     // For cancel subscription
     const [showCancelModal, setShowCancelModal] = useState(false);
+
+    // For delete account
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [deleteInfoLoading, setDeleteInfoLoading] = useState(false);
+    const [deleteLoading, setDeleteLoading] = useState(false);
+    const [deletePassword, setDeletePassword] = useState('');
+    const [showDeletePassword, setShowDeletePassword] = useState(false);
+    const [deleteInfo, setDeleteInfo] = useState<DeleteAccountInfo | null>(null);
 
     // ── Data fetching ─────────────────────────────────────────────────────────
 
@@ -185,6 +196,44 @@ export const Accounts = () => {
         }
     };
 
+    const handleOpenDeleteModal = async () => {
+        setDeletePassword('');
+        setShowDeletePassword(false);
+        setDeleteInfo(null);
+        setDeleteInfoLoading(true);
+        try {
+            const { data } = await userService.getDeleteAccountInfo();
+            setDeleteInfo(data.data);
+        } catch {
+            // handled by errorHandler — still let the user continue
+        } finally {
+            setDeleteInfoLoading(false);
+            setShowDeleteModal(true);
+        }
+    };
+
+    const handleCloseDeleteModal = () => {
+        if (deleteLoading) return;
+        setShowDeleteModal(false);
+        setDeletePassword('');
+    };
+
+    const handleDeleteAccount = async () => {
+        if (!deletePassword) return;
+        setDeleteLoading(true);
+        try {
+            await userService.deleteAccount({ password: deletePassword });
+            toast.success('Your account has been permanently deleted.');
+            setShowDeleteModal(false);
+            clearUser();
+            router.replace('/');
+        } catch {
+            // handled by errorHandler (wrong password etc.) — keep the modal open
+        } finally {
+            setDeleteLoading(false);
+        }
+    };
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     const getChangeType = (): 'upgrade' | 'downgrade' | 'same' => {
@@ -210,13 +259,13 @@ export const Accounts = () => {
 
             {/* ── Page intro ───────────────────────────────────────────── */}
             <div className="stg-page-head">
-                <h1 className="stg-page-title">Account</h1>
+                <h1 className="stg-page-title max-sm:!text-2xl">Account</h1>
                 <p className="stg-page-sub">Manage your profile, security and subscription</p>
             </div>
 
             {/* ── Profile Information ──────────────────────────────────── */}
             <div className="stg-card">
-                <div className="stg-card-head">
+                <div className="stg-card-head max-sm:!px-4">
                     <div className="stg-card-icon">
                         <FontAwesomeIcon icon={['fas', 'user']} />
                     </div>
@@ -226,7 +275,7 @@ export const Accounts = () => {
                     </div>
                 </div>
                 <form onSubmit={handleUpdateProfile}>
-                    <div className="stg-card-body">
+                    <div className="stg-card-body max-sm:!px-4">
                         <div className="row">
                             <div className="col-md-6">
                                 <InputField required label="First Name" id="firstName" type="text"
@@ -245,7 +294,7 @@ export const Accounts = () => {
                             </div>
                         </div>
                     </div>
-                    <div className="stg-card-foot">
+                    <div className="stg-card-foot max-sm:!px-4">
                         <DefaultButton type="submit" text="Save Changes" loadingText="Saving..."
                             loading={loading} disabled={loading} />
                     </div>
@@ -254,7 +303,7 @@ export const Accounts = () => {
 
             {/* ── Password ─────────────────────────────────────────────── */}
             <div className="stg-card">
-                <div className="stg-card-head">
+                <div className="stg-card-head max-sm:!px-4">
                     <div className="stg-card-icon">
                         <FontAwesomeIcon icon={['fas', 'lock']} />
                     </div>
@@ -263,7 +312,7 @@ export const Accounts = () => {
                         <p className="stg-card-desc">We&apos;ll send a reset link to your email address</p>
                     </div>
                 </div>
-                <div className="stg-card-foot">
+                <div className="stg-card-foot max-sm:!px-4">
                     <DefaultButton type="button" text="Send Reset Link" loadingText="Sending..."
                         loading={passwordLoading} disabled={passwordLoading}
                         onClick={handleRecoverPassword} />
@@ -273,7 +322,7 @@ export const Accounts = () => {
             {/* ── Subscription ─────────────────────────────────────────── */}
             {hasSubscription && (
                 <div className="stg-card">
-                    <div className="stg-card-head">
+                    <div className="stg-card-head max-sm:!px-4">
                         <div className="stg-card-icon stg-card-icon--gold">
                             <FontAwesomeIcon icon={['fas', 'crown']} />
                         </div>
@@ -283,7 +332,7 @@ export const Accounts = () => {
                         </div>
                     </div>
 
-                    <div className="stg-card-body">
+                    <div className="stg-card-body max-sm:!px-4">
 
                         {/* Current plan summary */}
                         <div className="stg-plan-summary">
@@ -424,16 +473,39 @@ export const Accounts = () => {
                         )}
                     </div>
 
-                    <div className="stg-card-foot stg-card-foot--note">
+                    <div className="stg-card-foot stg-card-foot--note max-sm:!px-4">
                         <FontAwesomeIcon icon={['fas', 'circle-info']} />
                         Canceling keeps access active until the end of your current billing period.
                     </div>
                 </div>
             )}
+            {/* ── Delete Account ───────────────────────────────────────── */}
+            <div className="stg-card">
+                <div className="stg-card-head max-sm:!px-4">
+                    <div className="stg-card-icon">
+                        <FontAwesomeIcon icon={['fas', 'triangle-exclamation']} />
+                    </div>
+                    <div>
+                        <h2 className="stg-card-title">Delete Account</h2>
+                        <p className="stg-card-desc">Permanently delete your account and all of your data</p>
+                    </div>
+                </div>
+                <div className="stg-card-foot max-sm:!px-4">
+                    <button
+                        type="button"
+                        className="stg-btn-danger"
+                        disabled={deleteInfoLoading}
+                        onClick={handleOpenDeleteModal}
+                    >
+                        {deleteInfoLoading ? 'Loading...' : 'Delete Account'}
+                    </button>
+                </div>
+            </div>
+
             {/* ── Cancel confirmation modal ────────────────────────────── */}
             {showCancelModal && (
                 <div className="stg-modal-overlay" onClick={() => !cancelLoading && setShowCancelModal(false)}>
-                    <div className="stg-modal" onClick={(e) => e.stopPropagation()}>
+                    <div className="stg-modal max-sm:!p-5" onClick={(e) => e.stopPropagation()}>
                         <div className="stg-modal-icon">
                             <FontAwesomeIcon icon={['fas', 'triangle-exclamation']} />
                         </div>
@@ -444,7 +516,7 @@ export const Accounts = () => {
                                 <> — <strong>{new Date(subscription.endDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</strong></>
                             )}. After that, your plan will downgrade to Free.
                         </p>
-                        <div className="stg-modal-actions">
+                        <div className="stg-modal-actions max-sm:!flex-col">
                             <button
                                 type="button"
                                 className="stg-modal-btn-secondary"
@@ -460,6 +532,77 @@ export const Accounts = () => {
                                 onClick={handleCancelSubscription}
                             >
                                 {cancelLoading ? 'Canceling...' : 'Yes, Cancel'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ── Delete account confirmation modal ────────────────────── */}
+            {showDeleteModal && (
+                <div className="stg-modal-overlay" onClick={handleCloseDeleteModal}>
+                    <div className="stg-modal max-sm:!p-5" onClick={(e) => e.stopPropagation()}>
+                        <div className="stg-modal-icon">
+                            <FontAwesomeIcon icon={['fas', 'triangle-exclamation']} />
+                        </div>
+                        <h3 className="stg-modal-title">Delete Account?</h3>
+                        <p className="stg-modal-text">
+                            This is permanent and cannot be undone. Your profile, learning progress, XP,
+                            badges, quiz history and calculator history will be deleted, and you will be
+                            signed out everywhere.
+                        </p>
+
+                        {deleteInfo?.hasStripeSubscription && (
+                            <p className="stg-modal-text">
+                                <strong>Your active subscription will be canceled immediately</strong> and
+                                you will lose access right away. No refund is issued for the unused
+                                part of your billing period.
+                            </p>
+                        )}
+
+                        {deleteInfo?.hasIapSubscription && (
+                            <p className="stg-modal-text">
+                                <strong>
+                                    You have an active {deleteInfo.iapPlatform === 'android' ? 'Google Play' : 'App Store'} subscription.
+                                </strong>{' '}
+                                Deleting your account does not cancel it. Please cancel it in your{' '}
+                                {deleteInfo.iapPlatform === 'android' ? 'Google Play' : 'App Store'} settings
+                                to avoid being charged again.
+                            </p>
+                        )}
+
+                        <div className="stg-modal-field">
+                            <InputField
+                                extra="position-relative"
+                                label="Enter your password to confirm"
+                                required
+                                id="deletePassword"
+                                type={showDeletePassword ? 'text' : 'password'}
+                                value={deletePassword}
+                                onChange={(e) => setDeletePassword(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleDeleteAccount(); }}
+                                placeholder="Password"
+                                isVisible={true}
+                                isPasswordVisible={() => setShowDeletePassword((p) => !p)}
+                            />
+                        </div>
+
+                        <div className="stg-modal-actions max-sm:!flex-col">
+                            <button
+                                type="button"
+                                className="stg-modal-btn-secondary"
+                                disabled={deleteLoading}
+                                onClick={handleCloseDeleteModal}
+                            >
+                                Keep My Account
+                            </button>
+                            <button
+                                type="button"
+                                className="stg-modal-btn-danger"
+                                disabled={deleteLoading || !deletePassword}
+                                onClick={handleDeleteAccount}
+                            >
+                                {deleteLoading ? 'Deleting...' : 'Delete My Account'}
                             </button>
                         </div>
                     </div>

@@ -18,7 +18,9 @@ import type {
     Leaderboard,
     EducationBadge,
     DailyChallenge,
-    CompleteDailyChallengeResponse,
+    DailyChallengeAttempt,
+    SubmitDailyChallengeRequest,
+    DailyChallengeResult,
 } from '@/types/education';
 
 const { EDUCATION } = API_CONFIG.ENDPOINTS;
@@ -113,9 +115,16 @@ export const educationService = {
             EDUCATION.DAILY_CHALLENGE
         ),
 
-    // POST /api/education/daily-challenge/complete
-    completeDailyChallenge: () =>
-        axiosInstance.post<ApiResponse<CompleteDailyChallengeResponse>>(
-            `${EDUCATION.DAILY_CHALLENGE}/complete`
+    // GET /api/education/daily-challenge/quiz  (starts the next attempt, or resumes the unfinished one)
+    startDailyChallengeAttempt: () =>
+        axiosInstance.get<ApiResponse<DailyChallengeAttempt>>(
+            `${EDUCATION.DAILY_CHALLENGE}/quiz`
+        ),
+
+    // POST /api/education/daily-challenge/submit
+    submitDailyChallenge: (data: SubmitDailyChallengeRequest) =>
+        axiosInstance.post<ApiResponse<DailyChallengeResult>>(
+            `${EDUCATION.DAILY_CHALLENGE}/submit`,
+            data
         ),
 };

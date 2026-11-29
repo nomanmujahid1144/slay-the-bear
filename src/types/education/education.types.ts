@@ -148,7 +148,27 @@ export interface EducationProgress {
     completedLessonsCount: number;
     completedModulesCount: number;
     unlockedLevels: string[];
+    continueLearning: ContinueLearning | null;
     badges: EarnedBadge[];
+}
+
+// Where the user should continue — decided by the server (same for web and mobile)
+export interface ContinueLearning {
+    mode: 'resume' | 'review';
+    levelSlug: string;
+    levelTitle: string;
+    module: {
+        slug: string;
+        title: string;
+        description: string | null;
+        xpReward: number;
+        estimatedMinutes: number;
+        totalLessons: number;
+        completedLessons: number;
+    };
+    nextLessonSlug: string;
+    nextLessonTitle: string;
+    nextLessonNumber: number;
 }
 
 export interface LeaderboardEntry {
@@ -178,6 +198,7 @@ export interface EducationBadge {
 }
 
 // GET /api/education/daily-challenge
+// xpReward is what the card shows: the next attempt's XP, or the XP earned once passed
 export interface DailyChallenge {
     id: string;
     userId: string;
@@ -189,11 +210,62 @@ export interface DailyChallenge {
     completedAt: string | null;
     createdAt: string;
     updatedAt: string;
+    maxAttempts: number;
+    attemptsUsed: number;
+    attemptsRemaining: number;
+    nextAttemptXp: number;
+    xpEarned: number;
+    hasInProgressAttempt: boolean;
+    questionCount: number;
+    passThreshold: number;
 }
 
-// POST /api/education/daily-challenge/complete
-export interface CompleteDailyChallengeResponse {
-    message: string;
+// GET /api/education/daily-challenge/quiz
+// Starts the next attempt, or resumes the unfinished one (same questions).
+// correctAnswer is stripped by the server
+export interface DailyChallengeAttempt {
+    attemptId: string;
+    attemptNumber: number;
+    maxAttempts: number;
+    xpIfPassed: number;
+    passThreshold: number;
+    levelSlug: string;
+    title: string;
+    description: string | null;
+    totalQuestions: number;
+    questions: QuizQuestion[];
+}
+
+// POST /api/education/daily-challenge/submit
+export interface SubmitDailyChallengeRequest {
+    attemptId: string;
+    answers: QuizAnswer[];
+}
+
+// Graded answer with everything the results screen needs to review it
+export interface DailyChallengeGradedAnswer {
+    questionId: string;
+    question: string;
+    options: QuizOption[];
+    selectedAnswer: string | null;
+    correctAnswer: string;
+    isCorrect: boolean;
+    explanation: string;
+}
+
+export interface DailyChallengeResult {
+    score: number;
+    correctCount: number;
+    totalCount: number;
+    passed: boolean;
+    passThreshold: number;
     xpAwarded: number;
-    alreadyCompleted: boolean;
+    attemptNumber: number;
+    attemptsUsed: number;
+    attemptsRemaining: number;
+    maxAttempts: number;
+    nextAttemptXp: number;
+    challengeCompleted: boolean;
+    gradedAnswers: DailyChallengeGradedAnswer[];
+    message: string;
 }

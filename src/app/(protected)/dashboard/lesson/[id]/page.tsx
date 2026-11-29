@@ -10,7 +10,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { CardSkeleton } from '@/app/components/skeletons';
+import { LessonSkeleton } from '@/app/components/skeletons';
 import { parseLessonContent } from '@/app/utils/lessonContent';
 import { educationService } from '@/services/education.service';
 import { toast } from '@/utils/toast';
@@ -195,11 +195,7 @@ function LessonContent() {
                     <FontAwesomeIcon icon={['fas', 'chevron-left']} style={{ fontSize: '12px' }} />
                     Back to Learn
                 </Link>
-                <DefaultCard className="lesson-card p-0">
-                    <div className='!p-5'>
-                        <CardSkeleton lines={8} />
-                    </div>
-                </DefaultCard>
+                <LessonSkeleton />
             </div>
         );
     }
@@ -222,8 +218,8 @@ function LessonContent() {
                     {/* Header */}
                     <div className="lesson-card-header !pb-5">
                         <div>
-                            <h1 className="lesson-title">{lesson.title}</h1>
-                            <p className="lesson-meta pt-2">
+                            <h1 className="lesson-title max-sm:!text-xl">{lesson.title}</h1>
+                            <p className="lesson-meta pt-2 max-sm:flex-wrap max-sm:!text-sm max-sm:!gap-x-2">
                                 {levelTitle && (
                                     <>
                                         <span>Level: {levelTitle}</span>
@@ -286,9 +282,9 @@ function LessonContent() {
                 <hr className="lesson-divider" />
 
                 {/* Navigation buttons */}
-                <div className="lesson-nav !p-5">
+                <div className="lesson-nav !p-5 max-sm:!gap-2">
                     <button
-                        className="lesson-nav-btn lesson-nav-btn--prev"
+                        className="lesson-nav-btn lesson-nav-btn--prev max-sm:!px-4 max-sm:!text-sm"
                         onClick={handlePrevious}
                         disabled={!previousLesson || completing}
                         style={!previousLesson ? { visibility: 'hidden' } : undefined}
@@ -296,7 +292,7 @@ function LessonContent() {
                         Previous Lesson
                     </button>
                     <button
-                        className="lesson-nav-btn lesson-nav-btn--next"
+                        className="lesson-nav-btn lesson-nav-btn--next max-sm:!px-4 max-sm:!text-sm"
                         onClick={handleNext}
                         disabled={completing}
                     >

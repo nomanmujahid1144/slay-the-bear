@@ -55,14 +55,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
 
     return (
-        <div className="db-wrap">
+        <div className="db-wrap max-lg:!grid-cols-1">
 
             {/* ── Sidebar ──────────────────────────────────────────────── */}
-            <aside className={`db-sidebar ${sidebarCollapsed ? 'db-sidebar--collapsed' : ''}`}>
+            <aside className={`db-sidebar ${sidebarCollapsed ? 'db-sidebar--collapsed' : ''} max-lg:!h-auto max-lg:!flex-row max-lg:!items-center max-lg:!border-r-0 max-lg:!border-b max-lg:!p-2 max-lg:!overflow-x-auto max-lg:!overflow-y-hidden max-lg:z-10`}>
 
                 {/* Collapse toggle */}
                 <button
-                    className="db-sidebar-toggle"
+                    className="db-sidebar-toggle max-lg:!hidden"
                     onClick={() => setSidebarCollapsed((p) => !p)}
                     aria-label="Toggle sidebar"
                 >
@@ -73,10 +73,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </button>
 
                 {/* Main nav */}
-                <nav className="db-sidebar-nav">
-                    <ul className="db-nav-list">
+                <nav className="db-sidebar-nav max-lg:!flex-row max-lg:!items-center max-lg:!gap-2">
+                    <ul className="db-nav-list max-lg:!flex-row">
                         {mainTabs.map((item) => (
-                            <li key={item.id}>
+                            <li key={item.id} className="max-lg:shrink-0">
                                 <Link
                                     href={item.href}
                                     className={`db-nav-item ${isActive(item) ? 'db-nav-item--active' : ''}`}
@@ -93,13 +93,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
                     {/* Settings divider */}
                     {!sidebarCollapsed && (
-                        <p className="db-nav-section-label">Settings</p>
+                        <p className="db-nav-section-label max-lg:!hidden">Settings</p>
                     )}
-                    {sidebarCollapsed && <div className="db-nav-divider" />}
+                    {sidebarCollapsed && <div className="db-nav-divider max-lg:!hidden" />}
 
-                    <ul className="db-nav-list">
+                    <ul className="db-nav-list max-lg:!flex-row">
                         {settingsTabs.map((item) => (
-                            <li key={item.id}>
+                            <li key={item.id} className="max-lg:shrink-0">
                                 <Link
                                     href={item.href}
                                     className={`db-nav-item ${isActive(item) ? 'db-nav-item--active' : ''}`}
@@ -119,7 +119,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
             {/* ── Main area ────────────────────────────────────────────── */}
             <div className="db-main">
-                <main className="db-content">
+                <main className="db-content max-lg:!p-6 max-sm:!p-4">
                     {children}
                 </main>
             </div>

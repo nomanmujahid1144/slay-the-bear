@@ -9,13 +9,13 @@ export const Billing = () => {
 
             {/* ── Page intro ───────────────────────────────────── */}
             <div className="stg-page-head">
-                <h1 className="stg-page-title">Billing</h1>
+                <h1 className="stg-page-title max-sm:!text-2xl">Billing</h1>
                 <p className="stg-page-sub">Your payment history and receipts</p>
             </div>
 
             {/* ── Invoice History ──────────────────────────────── */}
             <div className="stg-card">
-                <div className="stg-card-head">
+                <div className="stg-card-head max-sm:!px-4">
                     <div className="stg-card-icon">
                         <i className="fas fa-file-invoice-dollar" />
                     </div>
@@ -25,7 +25,7 @@ export const Billing = () => {
                     </div>
                 </div>
 
-                <div className="stg-card-body">
+                <div className="stg-card-body max-sm:!px-4">
                     <InvoiceHistory />
                 </div>
             </div>

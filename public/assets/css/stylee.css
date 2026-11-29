@@ -12248,6 +12248,71 @@ label {
     color: var(--tg-white);
 }
 
+/* ── Review answers (Daily Challenge result) ──────────────────
+   Question + your answer + correct answer + explanation
+   ──────────────────────────────────────────────────────────── */
+.quiz-result-review {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: left;
+}
+
+.quiz-result-review-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--tg-heading-font-color);
+}
+
+/* One reviewed question — green / red left edge */
+.quiz-result-review-item {
+    background: var(--tg-gray-three);
+    border-radius: 12px;
+    border-left: 4px solid var(--tg-border-color);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.quiz-result-review-item--correct {
+    border-left-color: var(--tg-green-light);
+}
+
+.quiz-result-review-item--wrong {
+    border-left-color: var(--tg-red);
+}
+
+.quiz-result-review-q {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--tg-heading-font-color);
+    line-height: 1.4;
+}
+
+.quiz-result-review-answer {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--tg-icon-color);
+    line-height: 1.5;
+}
+
+.quiz-result-review-answer--correct {
+    color: var(--tg-green);
+}
+
+.quiz-result-review-answer--wrong {
+    color: var(--tg-red);
+}
+
+.quiz-result-review-explain {
+    font-size: 14px;
+    color: var(--tg-body-font-color);
+    line-height: 1.5;
+    margin: 0;
+}
+
 /* =============================================================
    MR. FINLEY TAB — Empty State
    Page: /dashboard/mrfinley
@@ -13367,6 +13432,117 @@ label {
     margin-top: 4px;
 }
 
+.stg-modal-field {
+    width: 100%;
+    text-align: left;
+    margin: 6px 0 4px;
+}
+
+.stg-modal-field label {
+    display: block;
+    padding: 0;
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--tg-heading-font-color);
+}
+
+.stg-modal-field .form-grp {
+    position: relative;
+    margin: 0;
+}
+
+.stg-modal-field .form-grp input {
+    display: block;
+    width: 100%;
+    height: 48px;
+    padding: 12px 44px 12px 15px;
+    border: 1px solid var(--tg-border-color);
+    border-radius: 10px;
+    background: var(--tg-gray-three);
+    color: var(--tg-heading-font-color);
+    font-size: 14px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stg-modal-field .form-grp input::placeholder {
+    color: var(--tg-icon-color);
+}
+
+.stg-modal-field .form-grp input:focus {
+    border-color: var(--tg-primary-color);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tg-primary-color), transparent 88%);
+}
+
+.stg-modal-field .visible-icon {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    color: var(--tg-icon-color);
+    cursor: pointer;
+    line-height: 1;
+}
+
+.stg-modal-field .visible-icon:hover {
+    color: var(--tg-heading-font-color);
+}
+
+/* a bit more air between the field and the buttons */
+.stg-modal-field + .stg-modal-actions {
+    margin-top: 12px;
+}
+
+.stg-card-body .form-grp {
+    position: relative;
+    margin: 0 0 16px;
+}
+
+.stg-card-body label {
+    display: block;
+    padding: 0;
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--tg-heading-font-color);
+}
+
+.stg-card-body .form-grp input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    height: 48px;
+    padding: 12px 15px;
+    line-height: 1.4;
+    border: 1px solid var(--tg-border-color);
+    border-radius: 10px;
+    background: var(--tg-gray-three);
+    color: var(--tg-heading-font-color);
+    font-size: 14px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stg-card-body .form-grp input::placeholder {
+    color: var(--tg-icon-color);
+}
+
+.stg-card-body .form-grp input:focus {
+    border-color: var(--tg-primary-color);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tg-primary-color), transparent 88%);
+}
+
+/* Email is read-only */
+.stg-card-body .form-grp input:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+
 .stg-modal-btn-secondary,
 .stg-modal-btn-danger {
     flex: 1;
@@ -14400,6 +14576,24 @@ label {
     color: var(--tg-white);
 }
 
+[tg-theme=dark] .stg-card-body label {
+    color: var(--tg-white);
+}
+
+[tg-theme=dark] .stg-card-body .form-grp input {
+    background: color-mix(in srgb, var(--tg-black), transparent 40%);
+    border-color: var(--tg-border-dark);
+    color: var(--tg-white);
+}
+
+[tg-theme=dark] .stg-card-body .form-grp input::placeholder {
+    color: var(--tg-gray-two);
+}
+
+[tg-theme=dark] .stg-card-body .form-grp input:focus {
+    border-color: var(--tg-primary-color);
+}
+
 /* ══════════════════════════════════════════════════════════════════════════ */
 /* DARK MODE - MARKET DATA TABLE - GENERIC REUSABLE COMPONENT                                              */
 /* ══════════════════════════════════════════════════════════════════════════ */
@@ -15055,6 +15249,26 @@ label {
     border-color: var(--tg-border-dark) !important;
 }
 
+[tg-theme=dark] .quiz-result-review-title {
+    color: var(--tg-white);
+}
+
+[tg-theme=dark] .quiz-result-review-item {
+    background: color-mix(in srgb, var(--tg-white), transparent 95%);
+}
+
+[tg-theme=dark] .quiz-result-review-q {
+    color: var(--tg-white);
+}
+
+[tg-theme=dark] .quiz-result-review-answer--correct {
+    color: var(--tg-green-light);
+}
+
+[tg-theme=dark] .quiz-result-review-explain {
+    color: var(--tg-gray-two);
+}
+
 /* =============================================================
    MR. FINLEY — Dark Mode
    ============================================================= */
@@ -15227,6 +15441,32 @@ label {
 [tg-theme=dark] .stg-invoice-btn:hover {
     background: var(--tg-primary-color);
     border-color: var(--tg-primary-color);
+    color: var(--tg-white);
+}
+
+[tg-theme=dark] .stg-modal-field label {
+    color: var(--tg-white);
+}
+
+[tg-theme=dark] .stg-modal-field .form-grp input {
+    background: color-mix(in srgb, var(--tg-black), transparent 40%);
+    border-color: var(--tg-border-dark);
+    color: var(--tg-white);
+}
+
+[tg-theme=dark] .stg-modal-field .form-grp input::placeholder {
+    color: var(--tg-gray-two);
+}
+
+[tg-theme=dark] .stg-modal-field .form-grp input:focus {
+    border-color: var(--tg-primary-color);
+}
+
+[tg-theme=dark] .stg-modal-field .visible-icon {
+    color: var(--tg-gray-two);
+}
+
+[tg-theme=dark] .stg-modal-field .visible-icon:hover {
     color: var(--tg-white);
 }
 

@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { TgTable, type TgTableColumn } from "@/app/components/table/TgTable";
-import { TgTableSkeleton } from "@/app/components/skeletons/tables/TableSkeleton";
+import { InvoiceHistorySkeleton } from "@/app/components/skeletons";
 import { userService } from "@/services/user.service";
 import type { UserBillingEntry } from "@/types";
 import Link from "next/link";
@@ -107,7 +107,7 @@ export const InvoiceHistory = () => {
     const totalSpent = invoices.reduce((sum, inv) => sum + Number(inv.amount || 0), 0);
 
     if (loading) {
-        return <TgTableSkeleton rows={4} cols={6} />;
+        return <InvoiceHistorySkeleton />;
     }
 
     return (
@@ -132,12 +132,14 @@ export const InvoiceHistory = () => {
 
             {/* ── Table ────────────────────────────────────────── */}
             <div className="stg-invoice-table-wrap">
-                <TgTable
-                    columns={COLUMNS}
-                    rows={invoices}
-                    keyExtractor={(row) => row.id}
-                    emptyText="No invoices yet. Your payment history will appear here."
-                />
+                <div className="min-w-[640px]">
+                    <TgTable
+                        columns={COLUMNS}
+                        rows={invoices}
+                        keyExtractor={(row) => row.id}
+                        emptyText="No invoices yet. Your payment history will appear here."
+                    />
+                </div>
             </div>
         </>
     );

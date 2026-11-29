@@ -9,6 +9,9 @@ import type {
     UserSubscription,
     UserBillingEntry,
     UpdateProfileRequest,
+    DeleteAccountRequest,
+    DeleteAccountInfo,
+    DeleteAccountResult,
 } from '@/types/user';
 
 export const userService = {
@@ -33,5 +36,20 @@ export const userService = {
     getBilling: () =>
         axiosInstance.get<ApiResponse<UserBillingEntry[]>>(
             API_CONFIG.ENDPOINTS.USERS.BILLING
+        ),
+
+    // GET /api/users/delete-account/info
+    // Which subscriptions are affected — used for the warning in the confirm modal
+    getDeleteAccountInfo: () =>
+        axiosInstance.get<ApiResponse<DeleteAccountInfo>>(
+            API_CONFIG.ENDPOINTS.USERS.DELETE_ACCOUNT_INFO
+        ),
+
+    // POST /api/users/delete-account
+    // Permanently deletes the account — password required
+    deleteAccount: (data: DeleteAccountRequest) =>
+        axiosInstance.post<ApiResponse<DeleteAccountResult>>(
+            API_CONFIG.ENDPOINTS.USERS.DELETE_ACCOUNT,
+            data
         ),
 };

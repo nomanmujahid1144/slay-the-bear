@@ -10,7 +10,7 @@ import { ArrowRightUpIcon, BrozeCrownIcon, CardMaskLinesIcon, CircleTickIcon, Cl
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Image, { StaticImageData } from 'next/image';
 import { DefaultCard } from '../cards';
-import { CardSkeleton } from '../skeletons';
+import { DashboardSkeleton } from '../skeletons';
 import { educationService } from '@/services/education.service';
 import { toast } from '@/utils/toast';
 import type {
@@ -44,6 +44,7 @@ interface LeaderboardEntry {
     rank: number;
     name: string;
     xp: number;
+    picture: string | null;
     isYou?: boolean;
 }
 
@@ -153,6 +154,7 @@ function buildLeaderboard(data: Leaderboard | null): LeaderboardEntry[] {
         rank: e.rank,
         name: `${e.firstName} ${e.lastName ? `${e.lastName.charAt(0)}.` : ''}`.trim(),
         xp: e.totalXp,
+        picture: e.picture,
         isYou: e.isCurrentUser,
     }));
 }
@@ -228,6 +230,20 @@ function findResumeModule(
     return null;
 }
 
+// Server's "continue learning" result → the module object the card already renders
+function pickResumeFromServer(
+    progress: EducationProgress | null,
+    modulesByLevel: Record<string, EducationModule[]>
+): ResumeModule | null {
+    const target = progress?.continueLearning;
+    if (!target) return null;
+
+    const module = (modulesByLevel[target.levelSlug] ?? []).find((m) => m.slug === target.module.slug);
+    if (!module) return null;
+
+    return { levelSlug: target.levelSlug, levelTitle: target.levelTitle, module, mode: target.mode };
+}
+
 const FILTER_TABS: { id: LessonFilter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'beginner', label: 'Beginner' },
@@ -260,7 +276,6 @@ export const DashboardTab = () => {
     const [activeFilter, setActiveFilter] = useState<LessonFilter>('all');
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState<DashboardData | null>(null);
-    const [challengeLoading, setChallengeLoading] = useState(false);
     const [resuming, setResuming] = useState(false);
     const [secondsLeft, setSecondsLeft] = useState(0);
     const lastSeconds = useRef(0);
@@ -323,21 +338,10 @@ export const DashboardTab = () => {
 
     // ── Handlers ──────────────────────────────────────────────────────────────
 
-    const handleStartChallenge = async () => {
+    // Opens the daily quiz (starts the next attempt, or resumes the unfinished one)
+    const handleStartChallenge = () => {
         if (!data?.challenge || data.challenge.completed) return;
-        setChallengeLoading(true);
-        try {
-            const { data: res } = await educationService.completeDailyChallenge();
-            const result = res.data;
-            if (result && !result.alreadyCompleted) {
-                toast.success(`Daily challenge complete! +${result.xpAwarded} XP`);
-            }
-            await loadDashboard();   // refresh XP, rank, badges and the challenge state
-        } catch {
-            // handled by errorHandler
-        } finally {
-            setChallengeLoading(false);
-        }
+        router.push('/dashboard/quiz/daily?type=daily');
     };
 
     // Resume / Review → first unfinished lesson of the module (same as the Learn page)
@@ -365,13 +369,7 @@ export const DashboardTab = () => {
     // ── Loading ───────────────────────────────────────────────────────────────
 
     if (loading) {
-        return (
-            <div className="db-tab-content">
-                <DefaultCard><CardSkeleton lines={2} /></DefaultCard>
-                <DefaultCard><CardSkeleton lines={5} /></DefaultCard>
-                <DefaultCard><CardSkeleton lines={5} /></DefaultCard>
-            </div>
-        );
+        return <DashboardSkeleton />;
     }
 
     // ── Derived values ────────────────────────────────────────────────────────
@@ -379,6 +377,8 @@ export const DashboardTab = () => {
     const progress = data?.progress ?? null;
     const levels = data?.levels ?? [];
     const challenge = data?.challenge ?? null;
+    // All 3 attempts used and none unfinished → locked until the UTC reset
+    const noAttemptsLeft = !!challenge && !challenge.completed && challenge.attemptsRemaining === 0 && !challenge.hasInProgressAttempt;
     const modulesByLevel = data?.modulesByLevel ?? {};
 
     const totalXp = progress?.totalXp ?? 0;
@@ -434,7 +434,9 @@ export const DashboardTab = () => {
     const earnedBadgesCount = (data?.badges ?? []).filter((b) => b.isEarned).length;
     const leaderboard = buildLeaderboard(data?.leaderboard ?? null);
     const lessonCards = buildLessonCards(levels, modulesByLevel);
-    const resume = findResumeModule(levels, modulesByLevel);
+    // The server decides where to continue; the local rule is only a fallback
+    const resume = pickResumeFromServer(data?.progress ?? null, modulesByLevel)
+        ?? findResumeModule(levels, modulesByLevel);
 
     const filteredLessons = activeFilter === 'all'
         ? lessonCards
@@ -444,8 +446,8 @@ export const DashboardTab = () => {
         <div className="db-tab-content">
 
             {/* ── XP Progress Bar ─────────────────────────────────────────── */}
-            <div className="db-xp-bar-wrap">
-                <div className="db-xp-bar-header">
+            <div className="db-xp-bar-wrap max-sm:!px-4">
+                <div className="db-xp-bar-header max-sm:flex-wrap max-sm:gap-1">
                     <span className="db-xp-bar-level text-md font-medium flex justify-center items-center gap-2">
                         <GoldMedalIcon size={14} />
                         Level {currentLevel?.order ?? 1}
@@ -467,10 +469,10 @@ export const DashboardTab = () => {
             </div>
 
             {/* ── Stat Cards Row ───────────────────────────────────────────── */}
-            <div className="db-stats-row">
-                <div className="db-top-grid">
-                    <div className="db-top-left">
-                        <div className="db-stats-left">
+            <div className="db-stats-row max-lg:!grid-cols-[minmax(0,1fr)]">
+                <div className="db-top-grid max-lg:!grid-cols-1">
+                    <div className="db-top-left min-w-0">
+                        <div className="db-stats-left max-sm:!grid-cols-1">
                             {stats.map((stat) => (
                                 <div key={stat.id} className="db-stat-card p-4 rounded-2xl relative overflow-hidden">
                                     <div className='flex flex-col gap-16'>
@@ -483,7 +485,7 @@ export const DashboardTab = () => {
                                             </span>
                                         </div>
                                         <div className="db-stat-info">
-                                            <span className="db-stat-value">{stat.value}</span>
+                                            <span className="db-stat-value lg:max-xl:!text-[28px] max-sm:!text-[32px]">{stat.value}</span>
                                             <span className="db-stat-sub">{stat.sub}</span>
                                         </div>
                                     </div>
@@ -495,8 +497,8 @@ export const DashboardTab = () => {
                         </div>
 
                         {/* ── Daily Challenge ──────────────────────────────────────────── */}
-                        <div className="db-challenge">
-                            <div className="db-challenge-left">
+                        <div className="db-challenge max-xl:!flex-wrap max-sm:!flex-col max-sm:!items-stretch max-sm:!p-4">
+                            <div className="db-challenge-left max-xl:!basis-full max-sm:!basis-auto">
                                 <span className="db-challenge-icon">
                                     <DailyChallangeIcon size={20} />
                                 </span>
@@ -506,7 +508,7 @@ export const DashboardTab = () => {
                                     <p className="db-challenge-hint text-sm ">{challenge?.description ?? ''}</p>
                                 </div>
                             </div>
-                            <div className="db-challenge-mid">
+                            <div className="db-challenge-mid max-xl:!flex-1 max-sm:!justify-around">
                                 <div className='flex flex-col justify-center items-center gap-1'>
                                     <p className="db-challenge-meta-label text-sm flex justify-center items-center gap-1">
                                         <ClockIcon size={12} className='bg-primary' />
@@ -523,15 +525,19 @@ export const DashboardTab = () => {
                                 </div>
                             </div>
                             <button
-                                className="db-challenge-btn rounded-lg text-sm font-medium"
+                                className="db-challenge-btn rounded-lg text-sm font-medium max-sm:!w-full"
                                 onClick={handleStartChallenge}
-                                disabled={!challenge || challenge.completed || challengeLoading}
+                                disabled={!challenge || challenge.completed || noAttemptsLeft}
                             >
-                                {challenge?.completed ? 'Completed' : 'Start Challenge'}
+                                {challenge?.completed
+                                    ? 'Completed'
+                                    : noAttemptsLeft
+                                        ? 'No Attempts Left'
+                                        : challenge?.hasInProgressAttempt ? 'Resume Challenge' : 'Start Challenge'}
                             </button>
                         </div>
                     </div>
-                    <div className="db-stat-card--finley rounded-2xl p-2">
+                    <div className="db-stat-card--finley rounded-2xl p-2 min-w-0">
                         <div className="db-finley-top">
                             <div className="db-finley-avatar-wrap">
                                 <Image
@@ -558,7 +564,7 @@ export const DashboardTab = () => {
                             <button className="db-finley-btn">💬 Ask Mr. Finley</button>
                         </div> */}
                         {/* Mr. Finley — 3 layer card */}
-                        <div className="db-finley-wrap">
+                        <div className="db-finley-wrap max-lg:!h-[200px] max-lg:mt-6 max-lg:mb-2">
                             <div className="db-finley-layer db-finley-layer--3" />
                             <div className="db-finley-layer db-finley-layer--2" />
                             <div className="db-finley-layer db-finley-layer--1">
@@ -576,9 +582,9 @@ export const DashboardTab = () => {
 
             {/* ── Recent Activity ──────────────────────────────────────────── */}
             <div className='db-activity-section'>
-                <h2 className="db-section-title py-3">Your Recent Activity</h2>
+                <h2 className="db-section-title py-3 max-sm:!text-xl">Your Recent Activity</h2>
 
-                <div className="db-activity-grid">
+                <div className="db-activity-grid max-lg:!grid-cols-2 max-sm:!grid-cols-1">
 
                     {/* Lesson in progress */}
                     {resume && (
@@ -667,11 +673,12 @@ export const DashboardTab = () => {
                                 <li key={entry.rank} className={`db-lb-item ${entry.isYou ? 'db-lb-item--you' : ''}`}>
                                     <RankMedal rank={entry.rank} />
                                     <Image
-                                        src="/assets/img/profile_online.png"
-                                        alt="Mr. Finley"
+                                        src={entry.picture || '/assets/img/default/defaultUserMaleTmp.png'}
+                                        alt={entry.name}
                                         className="db-lb-avatar"
                                         width={40}
                                         height={40}
+                                        unoptimized={!!entry.picture}
                                     />
                                     <div className="db-lb-info">
                                         <span className="db-lb-name">{entry.name}</span>
@@ -687,7 +694,7 @@ export const DashboardTab = () => {
 
             <div className='db-activity-section'>
                 {/* ── Core Lessons ─────────────────────────────────────────────── */}
-                <h2 className="db-section-title py-3">Core lessons</h2>
+                <h2 className="db-section-title py-3 max-sm:!text-xl">Core lessons</h2>
 
                 {/* Filter tabs */}
                 <div className="db-filters">
@@ -704,7 +711,7 @@ export const DashboardTab = () => {
                 </div>
             </div>
             {/* Lessons grid */}
-            <div className="db-act-lessons-grid">
+            <div className="db-act-lessons-grid max-lg:!grid-cols-2 max-sm:!grid-cols-1">
                 {filteredLessons.map((lesson) => (
                     <DefaultCard key={lesson.id} className={`drop-shadow-sm p-0`}>
                         <div className="db-act-lesson-thumb">
