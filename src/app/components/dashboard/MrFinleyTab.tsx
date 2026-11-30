@@ -10,15 +10,16 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-    AttachmentIcon, ChainIcon, ExampleBulbIcon,
-    ExploreIcon, FileEditIcon, GalaryIcon, MessageSendIcon, MicrophoneIcon, PaperClipIcon, QuizMeIcon,
+    ExampleBulbIcon,
+    ExploreIcon, FileEditIcon, MessageSendIcon,
     StarIcon
 } from '../icons';
 import { DefaultCard } from '../cards';
 import { DefaultButton } from '../buttons/Default';
-import { finleyService } from '@/services/finley.service';
+import { FinleyReplySkeleton } from '../skeletons';
+import { finleyService, FinleyStreamError } from '@/services/finley.service';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { formatChatTime, formatFinleyText, getGreetingPart } from '@/app/utils/finley';
+import { createTypewriter, formatChatTime, formatFinleyText, getGreetingPart } from '@/app/utils/finley';
 import type { FinleyDisclosure } from '@/types/finley';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -31,11 +32,10 @@ interface Message {
 }
 
 // ── Quick action chips ─────────────────────────────────────────────────────────
+// Text-only for now — "Quiz me" and "Related lessons" are hidden until Mr. Finley supports them
 const QUICK_ACTIONS = [
     { id: '1', label: 'Explain a concept', icon: <ExploreIcon size={12} /> },
     { id: '2', label: 'Show me examples', icon: <ExampleBulbIcon size={15} /> },
-    { id: '3', label: 'Quiz me', icon: <QuizMeIcon size={12} /> },
-    { id: '4', label: 'Related lessons', icon: <ChainIcon size={12} /> },
 ];
 
 // ── Suggested questions (bottom of chat) ──────────────────────────────────────
@@ -69,7 +69,9 @@ export const MrFinleyTab = () => {
     const [showDisclosure, setShowDisclosure] = useState(false);
     const [accepting, setAccepting] = useState(false);
 
-    const messagesEndRef = useRef<HTMLDivElement>(null);
+    const messagesRef = useRef<HTMLDivElement>(null);
+    const abortRef = useRef<AbortController | null>(null);
+    const [waiting, setWaiting] = useState(false);   // sent, first word not received yet
 
     const hasMessages = messages.length > 0;
 
@@ -111,9 +113,14 @@ export const MrFinleyTab = () => {
 
     // ── Chat ──────────────────────────────────────────────────────────────────
 
+    // Scroll only the message box (scrollIntoView also moved the whole page)
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages, sending]);
+        const box = messagesRef.current;
+        if (box) box.scrollTop = box.scrollHeight;
+    }, [messages, waiting]);
+
+    // Stop an unfinished reply if the user leaves the page
+    useEffect(() => () => abortRef.current?.abort(), []);
 
     const handleSend = async (text: string) => {
         const message = text.trim();
@@ -139,27 +146,67 @@ export const MrFinleyTab = () => {
         setMessages([...previous, ...welcome, userMessage]);
         setInputValue('');
         setSending(true);
+        setWaiting(true);
+
+        const aiId = `ai-${Date.now()}`;
+        const controller = new AbortController();
+        abortRef.current = controller;
+
+        // Show / update the AI bubble as the reply is typed out
+        const typewriter = createTypewriter((shown) => {
+            const text = formatFinleyText(shown);
+            setWaiting(false);
+            setMessages((current) =>
+                current.some((m) => m.id === aiId)
+                    ? current.map((m) => (m.id === aiId ? { ...m, text } : m))
+                    : [...current, { id: aiId, role: 'ai', text, timestamp: formatChatTime() }]
+            );
+        });
 
         try {
-            const { data } = await finleyService.sendMessage({
-                message,
-                session_id: sessionId,
-                language: 'en',
-            });
+            let reply: { text: string; session_id?: string; intent?: string };
 
-            setSessionId(data.session_id);
-            setMessages((current) => [
-                ...current,
-                {
-                    id: `ai-${Date.now()}`,
-                    role: 'ai',
-                    text: formatFinleyText(data.response),
-                    timestamp: formatChatTime(),
-                    intent: data.metadata?.intent,
-                },
-            ]);
+            try {
+                const result = await finleyService.streamMessage(
+                    { message, session_id: sessionId, language: 'en' },
+                    { onToken: (piece) => typewriter.push(piece), signal: controller.signal }
+                );
+                await typewriter.finish();
+                reply = { text: result.text, session_id: result.session_id, intent: result.metadata?.intent };
+            } catch (streamError: any) {
+                if (streamError?.name === 'AbortError') {
+                    typewriter.cancel();
+                    return;
+                }
+                if (streamError instanceof FinleyStreamError && streamError.started) {
+                    // Reply broke off half way — keep what was received
+                    await typewriter.finish();
+                    reply = { text: typewriter.text };
+                } else {
+                    // Nothing received (request rejected / stream unavailable) → normal request,
+                    // which also handles token refresh and the usual error messages
+                    typewriter.cancel();
+                    const { data } = await finleyService.sendMessage({
+                        message,
+                        session_id: sessionId,
+                        language: 'en',
+                    });
+                    reply = { text: data.response, session_id: data.session_id, intent: data.metadata?.intent };
+                }
+            }
+
+            if (reply.session_id) setSessionId(reply.session_id);
+            const finalText = formatFinleyText(reply.text);
+            setWaiting(false);
+            setMessages((current) =>
+                current.some((m) => m.id === aiId)
+                    ? current.map((m) => (m.id === aiId ? { ...m, text: finalText, intent: reply.intent } : m))
+                    : [...current, { id: aiId, role: 'ai', text: finalText, timestamp: formatChatTime(), intent: reply.intent }]
+            );
         } catch (error: any) {
             // handled by errorHandler — put the message back so the user can resend
+            typewriter.cancel();
+            setWaiting(false);
             setMessages(previous);
             setInputValue(message);
 
@@ -170,6 +217,7 @@ export const MrFinleyTab = () => {
             }
         } finally {
             setSending(false);
+            setWaiting(false);
         }
     };
 
@@ -265,9 +313,6 @@ export const MrFinleyTab = () => {
                             onKeyDown={handleKeyDown}
                         />
                         <div className="finley-input-footer">
-                            <button className="finley-attach-btn shadow-xs" aria-label="Attach">
-                                <AttachmentIcon size={12} />
-                            </button>
                             <div className="finley-chips">
                                 {QUICK_ACTIONS.map((action) => (
                                     <button key={action.id} className="finley-chip shadow-xs" onClick={() => handleSend(action.label)}>
@@ -278,7 +323,7 @@ export const MrFinleyTab = () => {
                             </div>
                             <button className="finley-voice-btn-outer" onClick={() => handleSend(inputValue)} disabled={sending} aria-label="Send">
                                 <div className="finley-voice-btn">
-                                    <MicrophoneIcon size={16} />
+                                    <MessageSendIcon size={16} />
                                 </div>
                             </button>
                         </div>
@@ -331,7 +376,7 @@ export const MrFinleyTab = () => {
                 </div>
 
                 {/* Messages */}
-                <div className="finley-messages max-sm:!p-3 max-sm:!min-h-[300px]">
+                <div ref={messagesRef} className="finley-messages max-sm:!p-3 max-sm:!min-h-[300px]">
                     {messages.map((msg) => (
                         <div key={msg.id}>
                             <div className={`finley-msg-row finley-msg-row--${msg.role}`}>
@@ -349,17 +394,8 @@ export const MrFinleyTab = () => {
                         </div>
                     ))}
 
-                    {/* Mr. Finley is typing */}
-                    {sending && (
-                        <div>
-                            <div className="finley-msg-row finley-msg-row--ai">
-                                <div className="finley-msg-bubble finley-msg-bubble--ai max-sm:!max-w-[88%]">
-                                    <p className="finley-msg-text">...</p>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                    <div ref={messagesEndRef} />
+                    {/* Mr. Finley is thinking (before the first word) */}
+                    {waiting && <FinleyReplySkeleton />}
                 </div>
 
                 {/* Suggested questions */}
@@ -371,12 +407,6 @@ export const MrFinleyTab = () => {
 
                 {/* Chat input bar */}
                 <div className="finley-chat-input-bar max-sm:!px-3 max-sm:!gap-1">
-                    <button className="finley-chat-input-icon" aria-label="Image">
-                        <GalaryIcon size={25} />
-                    </button>
-                    <button className="finley-chat-input-icon" aria-label="Refresh">
-                        <PaperClipIcon size={25} />
-                    </button>
                     <input
                         type="text"
                         className="finley-chat-input min-w-0"
