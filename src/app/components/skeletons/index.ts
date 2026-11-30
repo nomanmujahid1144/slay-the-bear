@@ -24,3 +24,4 @@ export { DashboardSkeleton} from './education/DashboardSkeleton';
 export { LearnSkeleton } from './education/LearnSkeleton';
 export { LessonSkeleton } from './education/LessonSkeleton';
 export { QuizStartSkeleton } from './education/QuizStartSkeleton';
+export { FinleyReplySkeleton } from './education/FinleyReplySkeleton';

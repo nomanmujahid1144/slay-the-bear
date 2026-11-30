@@ -18,3 +18,48 @@ export const getGreetingPart = (date: Date = new Date()): 'Morning' | 'Afternoon
     if (hour < 17) return 'Afternoon';
     return 'Evening';
 };
+
+// Reveals streamed text a few characters at a time so the reply "types" smoothly,
+// whether the server sends tiny tokens or big chunks. It speeds up when the text piles up.
+export const createTypewriter = (onUpdate: (text: string) => void) => {
+    let pending = '';
+    let shown = '';
+    let ended = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let resolveDone: (() => void) | null = null;
+
+    const stop = () => {
+        if (timer) { clearInterval(timer); timer = null; }
+        if (resolveDone) { resolveDone(); resolveDone = null; }
+    };
+
+    const tick = () => {
+        if (!pending) {
+            if (ended) stop();
+            return;
+        }
+        const count = Math.max(1, Math.ceil(pending.length / 20));
+        shown += pending.slice(0, count);
+        pending = pending.slice(count);
+        onUpdate(shown);
+    };
+
+    return {
+        push(text: string) {
+            pending += text;
+            if (!timer) timer = setInterval(tick, 25);
+        },
+        // Resolves once everything received has been revealed
+        finish(): Promise<void> {
+            ended = true;
+            if (!pending) { stop(); return Promise.resolve(); }
+            return new Promise<void>((resolve) => { resolveDone = resolve; });
+        },
+        cancel() {
+            pending = '';
+            ended = true;
+            stop();
+        },
+        get text() { return shown + pending; },
+    };
+};

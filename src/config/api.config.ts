@@ -104,6 +104,7 @@ const API_CONFIG = {
     },
     FINLEY: {
       CHAT: '/api/finley/chat',
+      CHAT_STREAM: '/api/finley/chat/stream',
       DISCLOSURE: '/api/finley/disclosure',
       DISCLOSURE_STATUS: '/api/finley/disclosure/status',
       DISCLOSURE_ACCEPT: '/api/finley/disclosure/accept',
