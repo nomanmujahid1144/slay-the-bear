@@ -12701,7 +12701,14 @@ label {
     margin: 0;
     line-height: 1.6;
 }
- 
+
+.finley-msg-text {
+    font-size: 14px;
+    margin: 0;
+    line-height: 1.6;
+    text-transform: none;
+}
+
 .finley-msg-bubble--ai .finley-msg-text {
     color: var(--tg-body-font-color);
 }

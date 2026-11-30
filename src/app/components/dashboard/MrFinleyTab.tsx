@@ -53,6 +53,9 @@ const WELCOME_TEXT = "Hey there! I'm Mr. Finley, your personal financial guide. 
 // Messages are limited to 2000 characters by the AI server
 const MAX_MESSAGE_LENGTH = 2000;
 
+// The AI server keeps a conversation for 24 hours — the saved chat expires with it
+const CHAT_STORAGE_TTL_MS = 24 * 60 * 60 * 1000;
+
 // ── Component ─────────────────────────────────────────────────────────────────
 export const MrFinleyTab = () => {
     const router = useRouter();
@@ -69,11 +72,45 @@ export const MrFinleyTab = () => {
     const [showDisclosure, setShowDisclosure] = useState(false);
     const [accepting, setAccepting] = useState(false);
 
+    const restoredKeyRef = useRef<string | null>(null);
     const messagesRef = useRef<HTMLDivElement>(null);
     const abortRef = useRef<AbortController | null>(null);
     const [waiting, setWaiting] = useState(false);   // sent, first word not received yet
 
     const hasMessages = messages.length > 0;
+
+    // ── Saved chat (this browser tab only) ────────────────────────────────────
+    // Keeps the chat + AI session through a refresh. Saved per user, cleared when the tab closes.
+
+    const storageKey = user?.id ? `finley-chat-${user.id}` : null;
+
+    useEffect(() => {
+        if (!storageKey || restoredKeyRef.current === storageKey) return;
+        restoredKeyRef.current = storageKey;
+        try {
+            const raw = sessionStorage.getItem(storageKey);
+            if (!raw) return;
+            const saved = JSON.parse(raw);
+            if (Date.now() - saved.savedAt > CHAT_STORAGE_TTL_MS || !Array.isArray(saved.messages)) {
+                sessionStorage.removeItem(storageKey);
+                return;
+            }
+            setMessages(saved.messages);
+            setSessionId(saved.sessionId);
+        } catch {
+            // unreadable or blocked storage — start a fresh chat
+        }
+    }, [storageKey]);
+
+    useEffect(() => {
+        // Wait until the reply is complete so half-typed text is never saved
+        if (!storageKey || sending || messages.length === 0) return;
+        try {
+            sessionStorage.setItem(storageKey, JSON.stringify({ messages, sessionId, savedAt: Date.now() }));
+        } catch {
+            // storage full or blocked — the chat still works, it just isn't kept
+        }
+    }, [storageKey, messages, sessionId, sending]);
 
     // ── Disclosure ────────────────────────────────────────────────────────────
 
@@ -331,7 +368,7 @@ export const MrFinleyTab = () => {
 
                     {/* Today's Tip */}
                     <div className="finley-tip-section">
-                        <p className="finley-tip-label">To Cay's Tip</p>
+                        <p className="finley-tip-label">Today's Tip</p>
                         <div className="finley-tip-card">
                             <FileEditIcon size={16} />
                             <p className="finley-tip-title">Finley Says</p>
