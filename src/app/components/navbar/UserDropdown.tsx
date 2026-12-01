@@ -14,7 +14,7 @@ interface UserDropdownProps {
     onLogout: () => void;
 }
 
-const MENU_ITEMS = [
+export const MENU_ITEMS = [
     { label: 'Dashboard', href: '/dashboard',         icon: 'gauge'       },
     { label: 'Account',   href: '/dashboard/account', icon: 'user'        },
     { label: 'Billing',   href: '/dashboard/billing', icon: 'credit-card' },

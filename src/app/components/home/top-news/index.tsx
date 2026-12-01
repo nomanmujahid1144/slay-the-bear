@@ -74,6 +74,7 @@ export const TopNews = () => {
             try {
                 const url = `${srcFileAlphaVantage.latestNews}${process.env.NEXT_PUBLIC_ALPHA_VANTAGE_STOCK_API}`
                 const response = await axios.get(url)
+                console.log(response, 'response')
                 setNewsData(response.data)
             } catch (err) {
                 setNewsData({})
