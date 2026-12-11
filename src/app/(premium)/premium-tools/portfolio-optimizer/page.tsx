@@ -96,7 +96,7 @@ export default function PortfolioOptimizerCalculator() {
         setRiskFreeRate((prev) => parseFloat(Math.max(prev - 0.0001, 0.01).toFixed(4)));
 
     const handleRiskFreeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = parseFloat(e.target.value);
+        const value = parseFloat(e.target.value) / 100;
         if (!isNaN(value) && value >= 0.01 && value <= 0.15) {
             setRiskFreeRate(parseFloat(value.toFixed(4)));
         }
@@ -121,8 +121,7 @@ export default function PortfolioOptimizerCalculator() {
         setSelectedSymbols((prev) => prev.filter((s) => s.symbol !== symbol));
 
     // ── Form submit / reset ───────────────────────────────────────────────────
-
-    const isFormValid = investmentAmount !== '' && selectedSymbols.length >= 2;
+    const isFormValid = investmentAmount !== '' && selectedSymbols.length >= 4;
 
     const handleReset = () => {
         setInvestmentAmount('');
@@ -139,8 +138,8 @@ export default function PortfolioOptimizerCalculator() {
         e.preventDefault();
         setError('');
 
-        if (selectedSymbols.length < 2) {
-            setError('Please select at least 2 symbols.');
+        if (selectedSymbols.length < 4) {
+            setError('Please select at least 4 symbols (maximum 25% per stock).');
             return;
         }
         if (!investmentAmount) {
@@ -204,7 +203,9 @@ export default function PortfolioOptimizerCalculator() {
     ];
 
     const metricRows: MetricRow[] = result ? [
-        { label: 'Expected Return', value: `${result.metrics.expectedReturn}%`, color: '#28a745' },
+        // { label: 'Expected Return', value: `${result.metrics.expectedReturn}%`, color: '#28a745' },
+        { label: 'Target Return (your input)', value: `${result.inputs.targetReturn}%`, color: 'var(--tg-secondary-color)' },
+        { label: 'Expected Return (forward-looking, annual)', value: `${result.metrics.expectedReturn}%`, color: '#28a745' },
         { label: 'Volatility', value: `${result.metrics.volatility}%`, color: 'var(--tg-orange)' },
         { label: 'Sharpe Ratio', value: `${result.metrics.sharpeRatio}`, color: 'var(--tg-primary-color)' },
         { label: 'Value at Risk (95%)', value: `${result.metrics.valueAtRisk}%`, color: '#ffc107' },
@@ -349,11 +350,16 @@ export default function PortfolioOptimizerCalculator() {
                                                     <input
                                                         id="riskFreeRate"
                                                         type="number"
-                                                        step="0.0001"
-                                                        value={riskFreeRate}
+                                                        // step="0.0001"
+                                                        // value={riskFreeRate}
+                                                        // onChange={handleRiskFreeChange}
+                                                        // min="0.01"
+                                                        // max="0.15"
+                                                        step="0.01"
+                                                        value={(riskFreeRate * 100).toFixed(2)}
                                                         onChange={handleRiskFreeChange}
-                                                        min="0.01"
-                                                        max="0.15"
+                                                        min="1"
+                                                        max="15"
                                                         style={{ textAlign: 'center', flex: 1 }}
                                                     />
                                                     <button type="button" onClick={handleIncrease} className="tg-stepper-btn">
@@ -392,7 +398,7 @@ export default function PortfolioOptimizerCalculator() {
                                                 <label style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '6px', display: 'block' }}>
                                                     Symbol Search
                                                     <span style={{ fontSize: '0.75rem', opacity: 0.5, marginLeft: '6px' }}>
-                                                        (min. 2 required)
+                                                        (min. 4 required, max 25% per stock)
                                                     </span>
                                                 </label>
                                                 <div style={{ position: 'relative' }}>
@@ -482,6 +488,13 @@ export default function PortfolioOptimizerCalculator() {
 
                                     {result && !loading && (
                                         <>
+                                            {result.targetAchievable === false && (
+                                                <p style={{ color: '#ffc107', fontSize: '14px', fontWeight: 600, margin: '0 0 12px' }}>
+                                                    Your target of {result.inputs.targetReturn}% cannot be reached with these symbols.
+                                                    Maximum achievable expected return: {result.metrics.maxAchievableReturn}%.
+                                                    The portfolio below is built for that maximum.
+                                                </p>
+                                            )}
                                             <p className="tg-section-label">Portfolio Allocation</p>
                                             <TgTable
                                                 columns={allocationColumns}
@@ -555,13 +568,13 @@ export default function PortfolioOptimizerCalculator() {
 
                             <ToolDescription
                                 title="Summary"
-                                details="Optimizes portfolio allocation across multiple assets using the Sharpe Ratio to maximize returns per unit of risk." />
+                                details="Finds the lowest-risk mix of stocks that meets or beats your target return, with no more than 25% in any single stock." />
                             <ToolDescription
                                 title="Example"
                                 details="A $100,000 portfolio across AAPL, MSFT, and TSLA shows optimal weights and expected performance metrics." />
                             <ToolDescription
                                 title="Explanation of Results"
-                                details="Expected Return is the weighted average return. Volatility measures risk. Sharpe Ratio shows return per unit of risk — higher is better. Value at Risk estimates maximum expected loss at 95% confidence." />
+                                details="Target Return is what you ask for. Expected Return is the portfolio's forward-looking annual return (at or above your target when possible). Historical Return shows what the same mix actually earned over the past 5 years. Volatility measures risk. Sharpe Ratio shows return per unit of risk. Value at Risk estimates the most you would lose in a month with 95% confidence." />
                         </div>
                     </div>
                 </div>
