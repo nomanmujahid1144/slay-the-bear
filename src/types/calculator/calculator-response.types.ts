@@ -374,11 +374,14 @@ export interface PortfolioMetrics {
     potentialLoss: number;
     annualizedReturn5Y: number;
     totalValueAfter5Y: number;
+    maxAchievableReturn?: number;
 }
 
 export interface PortfolioOptimizerResult extends CalcBase {
     portfolio: PortfolioAllocation[];
     metrics: PortfolioMetrics;
+    targetAchievable?: boolean;
+    warning?: string | null;
     explanation: string[];
     inputs: {
         investmentAmount: number;
