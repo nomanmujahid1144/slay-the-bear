@@ -150,11 +150,18 @@ export default function PortfolioOptimizerCalculator() {
         setLoading(true);
         setResult(null);
         try {
+            console.log('[OPT-FE] sending', { investmentAmount, riskFreeRate, targetReturn, symbols: selectedSymbols.map((s) => s.symbol) });
             const { data } = await calculatorService.portfolioOptimizer({
                 investmentAmount: parseFloat(investmentAmount),
                 riskFreeRate,
                 targetReturn,
                 symbols: selectedSymbols,
+            });
+            console.log('[OPT-FE] received', {
+                targetReturnEcho: data.data?.inputs?.targetReturn,
+                weights: data.data?.portfolio?.map((p) => `${p.symbol}:${p.weight}`),
+                metrics: data.data?.metrics,
+                targetAchievable: data.data?.targetAchievable,
             });
             setResult(data.data ?? null);
             fetchHistory();
